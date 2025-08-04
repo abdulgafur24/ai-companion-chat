@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api } from "~/trpc/react";
+import TargetCursor from "../target-cursor/target-cursor";
 
 export const Chat = () => {
   const [message, setMessage] = useState("");
@@ -12,6 +13,7 @@ export const Chat = () => {
 
   return (
     <div className="w-full max-w-xs">
+      <TargetCursor />
       {chatMutation.data && <p className="text-white">{chatMutation.data}</p>}
 
       <form
@@ -36,6 +38,15 @@ export const Chat = () => {
           {chatMutation.isPending ? "L" : "S"}
         </button>
       </form>
+
+      <div className="flex flex-col gap-4 mt-4">
+        <div className="text-white w-full h-10 border border-dashed border-white cursor-target">
+          Hello
+        </div>
+        <div className="text-white w-full h-10 border border-dashed border-white cursor-target">
+          Hello
+        </div>
+      </div>
     </div>
   );
 };
