@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 
 interface CharacterViewerProps {
   modelPath: string;
@@ -25,6 +26,22 @@ let camera: THREE.PerspectiveCamera,
 let mixer: THREE.AnimationMixer | null = null;
 
 const clock = new THREE.Clock();
+const PI90 = Math.PI / 2;
+
+let floor: THREE.Mesh | null = null;
+const controls = {
+  key: [0, 0],
+  ease: new THREE.Vector3(),
+  position: new THREE.Vector3(),
+  up: new THREE.Vector3(0, 1, 0),
+  rotate: new THREE.Quaternion(),
+  current: "Idle",
+  fadeDuration: 0.5,
+  runVelocity: 5,
+  walkVelocity: 1.8,
+  rotateSpeed: 0.05,
+  floorDecale: 0,
+};
 
 const params = {
   character: "vanguard",
@@ -56,6 +73,9 @@ export default function Character(props: CharacterViewerProps) {
       camera.position.set(100, 200, 300);
 
       scene = new THREE.Scene();
+
+      // loadEnvironment();
+
       scene.background = new THREE.Color(0xa0a0a0);
       scene.fog = new THREE.Fog(0xa0a0a0, 200, 1000);
 
@@ -95,7 +115,12 @@ export default function Character(props: CharacterViewerProps) {
       renderer.setPixelRatio(window.devicePixelRatio);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setAnimationLoop(animate);
+      // renderer.shadowMap.enabled = true;
+
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.5;
       renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       container.appendChild(renderer.domElement);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -124,6 +149,19 @@ export default function Character(props: CharacterViewerProps) {
       // guiMorphsFolder = gui.addFolder("Morphs").hide();
     }
   }, []);
+
+  function loadEnvironment() {
+    new RGBELoader()
+      .setPath("textures/")
+      .load("forest.hdr", function (texture) {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+
+        scene.background = texture;
+        scene.environment = texture;
+
+        render();
+      });
+  }
 
   function loadCharacter(asset: string) {
     loader.load("/models/" + asset + ".fbx", function (group) {
@@ -186,8 +224,6 @@ export default function Character(props: CharacterViewerProps) {
     renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
-  //
-
   function animate() {
     const delta = clock.getDelta();
 
@@ -196,6 +232,10 @@ export default function Character(props: CharacterViewerProps) {
     renderer.render(scene, camera);
 
     // stats.update();
+  }
+
+  function render() {
+    renderer.render(scene, camera);
   }
 
   return (
