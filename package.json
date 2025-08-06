@@ -34,6 +34,7 @@
     "superjson": "^2.2.1",
     "tailwind-merge": "^3.3.1",
     "three": "^0.179.1",
+    "ws": "^8.18.3",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -42,6 +43,7 @@
     "@types/node": "^20.14.10",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.18.1",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.0.15",
     "typescript": "^5.8.2"

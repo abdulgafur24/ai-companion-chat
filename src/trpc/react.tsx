@@ -2,9 +2,11 @@
 
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  httpBatchStreamLink,
+  createWSClient,
+  // httpBatchStreamLink,
   httpSubscriptionLink,
   splitLink,
+  wsLink,
 } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
@@ -42,6 +44,10 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 
+const wsClient = createWSClient({
+  url: `ws://localhost:3001`,
+});
+
 export function TRPCReactProvider(props: { children: React.ReactNode }) {
   const queryClient = getQueryClient();
 
@@ -55,15 +61,19 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
             url: `${getBaseUrl()}/api/trpc`,
             transformer: SuperJSON,
           }),
-          false: httpBatchStreamLink({
+          false: wsLink({
+            client: wsClient,
             transformer: SuperJSON,
-            url: `${getBaseUrl()}/api/trpc`,
-            headers: () => {
-              const headers = new Headers();
-              headers.set("x-trpc-source", "nextjs-react");
-              return headers;
-            },
           }),
+          // false: httpBatchStreamLink({
+          //   transformer: SuperJSON,
+          //   url: `${getBaseUrl()}/api/trpc`,
+          //   headers: () => {
+          //     const headers = new Headers();
+          //     headers.set("x-trpc-source", "nextjs-react");
+          //     return headers;
+          //   },
+          // }),
         }),
       ],
     })
