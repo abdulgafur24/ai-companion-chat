@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { useLightEvents } from "~/lib/light-events";
 
 let camera: THREE.PerspectiveCamera,
   scene: THREE.Scene,
@@ -40,12 +41,73 @@ const controls = {
   floorDecale: 0,
 };
 
-const params = {
-  character: "vanguard",
-  animation: "walking",
-};
+// Add these variables at the top with other global variables
+let yellowLight: THREE.PointLight,
+  redLights: THREE.PointLight[] = [],
+  bulbLight: THREE.PointLight;
 
 export default function Character() {
+  // Set up light event listeners
+  useLightEvents({
+    onToggleYellowLight: () => {
+      if (yellowLight) {
+        yellowLight.intensity = yellowLight.intensity > 0 ? 0 : 30;
+      }
+    },
+    onToggleRedLights: () => {
+      redLights.forEach((light) => {
+        light.intensity = light.intensity > 0 ? 0 : 1;
+      });
+    },
+    onToggleBulbLight: () => {
+      if (bulbLight) {
+        bulbLight.intensity = bulbLight.intensity > 0 ? 0 : 10;
+      }
+    },
+    onTurnOnYellowLight: () => {
+      if (yellowLight) yellowLight.intensity = 30;
+    },
+    onTurnOffYellowLight: () => {
+      if (yellowLight) yellowLight.intensity = 0;
+    },
+    onTurnOnRedLights: () => {
+      redLights.forEach((light) => (light.intensity = 1));
+    },
+    onTurnOffRedLights: () => {
+      redLights.forEach((light) => (light.intensity = 0));
+    },
+    onTurnOnBulbLight: () => {
+      if (bulbLight) bulbLight.intensity = 10;
+    },
+    onTurnOffBulbLight: () => {
+      if (bulbLight) bulbLight.intensity = 0;
+    },
+    onTurnOnAllLights: () => {
+      if (yellowLight) yellowLight.intensity = 30;
+      redLights.forEach((light) => (light.intensity = 1));
+      if (bulbLight) bulbLight.intensity = 10;
+    },
+    onTurnOffAllLights: () => {
+      if (yellowLight) yellowLight.intensity = 0;
+      redLights.forEach((light) => (light.intensity = 0));
+      if (bulbLight) bulbLight.intensity = 0;
+    },
+    onSetYellowLightIntensity: (intensity: number) => {
+      if (yellowLight) yellowLight.intensity = intensity;
+    },
+    onSetRedLightsIntensity: (intensity: number) => {
+      redLights.forEach((light) => (light.intensity = intensity));
+    },
+    onSetBulbLightIntensity: (intensity: number) => {
+      if (bulbLight) bulbLight.intensity = intensity;
+    },
+    onSetAllLightsIntensity: (intensity: number) => {
+      if (yellowLight) yellowLight.intensity = intensity;
+      redLights.forEach((light) => (light.intensity = intensity));
+      if (bulbLight) bulbLight.intensity = intensity;
+    },
+  });
+
   useEffect(() => {
     init();
 
@@ -67,7 +129,7 @@ export default function Character() {
       0.1,
       100
     );
-    camera.position.set(0, 2, -5);
+    camera.position.set(0.33, 1.71, -1.76);
 
     scene = new THREE.Scene();
 
@@ -85,7 +147,7 @@ export default function Character() {
     renderer.toneMappingExposure = 0.5;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // renderer.physicallyCorrectLights = true;
+
     container.appendChild(renderer.domElement);
 
     orbitControls = new OrbitControls(camera, renderer.domElement);
@@ -95,9 +157,12 @@ export default function Character() {
     orbitControls.maxPolarAngle = PI90 - 0.05;
     orbitControls.update();
 
+    // To disable orbit controls completely, uncomment the line below:
+    // orbitControls.enabled = false;
+
     window.addEventListener("resize", onWindowResize);
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("keyup", onKeyUp);
+    // document.addEventListener("keydown", onKeyDown);
+    // document.addEventListener("keyup", onKeyUp);
 
     loadModel();
     loadBuilding2();
@@ -105,7 +170,7 @@ export default function Character() {
   }
 
   function addLight() {
-    const yellowLight = new THREE.PointLight(0xffff66, 30, 0);
+    yellowLight = new THREE.PointLight(0xffff66, 30, 0);
     yellowLight.position.set(0, 2, -3); // чуть выше и ближе к входу
     scene.add(yellowLight);
 
@@ -117,15 +182,47 @@ export default function Character() {
       // const redLight = new THREE.PointLight(0x00ff00, 1, 0);
       redLight.position.set(0, 2.0, -(i * 0.4)); // чуть выше и ближе к входу
       scene.add(redLight);
+      redLights.push(redLight);
 
       // const redHelper = new THREE.PointLightHelper(redLight, 0.5); // размер 0.5
       // scene.add(redHelper);
     }
 
-    const bulbLight = new THREE.PointLight(0xffee88, 10, 10000, 1);
+    bulbLight = new THREE.PointLight(0xffee88, 10, 10000, 1);
     bulbLight.position.set(1, 0.1, -3);
     bulbLight.castShadow = true;
     scene.add(bulbLight);
+  }
+
+  // Add these new functions for controlling lights
+  function toggleYellowLight() {
+    if (yellowLight) {
+      yellowLight.intensity = yellowLight.intensity > 0 ? 0 : 30;
+    }
+  }
+
+  function toggleRedLights() {
+    redLights.forEach((light) => {
+      light.intensity = light.intensity > 0 ? 0 : 1;
+    });
+  }
+
+  function toggleBulbLight() {
+    if (bulbLight) {
+      bulbLight.intensity = bulbLight.intensity > 0 ? 0 : 10;
+    }
+  }
+
+  function turnOnAllLights() {
+    if (yellowLight) yellowLight.intensity = 30;
+    redLights.forEach((light) => (light.intensity = 1));
+    if (bulbLight) bulbLight.intensity = 10;
+  }
+
+  function turnOffAllLights() {
+    if (yellowLight) yellowLight.intensity = 0;
+    redLights.forEach((light) => (light.intensity = 0));
+    if (bulbLight) bulbLight.intensity = 0;
   }
 
   function loadModel() {
@@ -268,10 +365,12 @@ export default function Character() {
       followGroup.position.copy(position);
 
       // Move the floor without any limit
-      const dx = position.x - floor!.position.x;
-      const dz = position.z - floor!.position.z;
-      if (Math.abs(dx) > controls.floorDecale) floor!.position.x += dx;
-      if (Math.abs(dz) > controls.floorDecale) floor!.position.z += dz;
+      if (floor) {
+        const dx = position.x - floor.position.x;
+        const dz = position.z - floor.position.z;
+        if (Math.abs(dx) > controls.floorDecale) floor.position.x += dx;
+        if (Math.abs(dz) > controls.floorDecale) floor.position.z += dz;
+      }
     }
 
     if (mixer) mixer.update(delta);
@@ -307,6 +406,22 @@ export default function Character() {
       case "ShiftLeft":
       case "ShiftRight":
         key[2] = 1;
+        break;
+      // Add light controls
+      case "KeyL":
+        toggleYellowLight();
+        break;
+      case "KeyR":
+        toggleRedLights();
+        break;
+      case "KeyB":
+        toggleBulbLight();
+        break;
+      case "KeyO":
+        turnOnAllLights();
+        break;
+      case "KeyP":
+        turnOffAllLights();
         break;
     }
   }

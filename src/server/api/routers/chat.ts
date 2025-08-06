@@ -1,7 +1,37 @@
+import { Type, type FunctionDeclaration } from "@google/genai";
 import { tracked } from "@trpc/server";
 import { z } from "zod";
 import { ai } from "~/server/ai/client";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+
+const lightControlTool: FunctionDeclaration = {
+  name: "light_control",
+  description: "Control the lights in the room",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      action: {
+        type: Type.STRING,
+        description: "The action to perform on the lights",
+        enum: [
+          "toggleYellowLight",
+          "toggleRedLights",
+          "toggleBulbLight",
+          "turnOnAllLights",
+          "turnOffAllLights",
+          "setYellowLightIntensity",
+          "setRedLightsIntensity",
+          "setBulbLightIntensity",
+          "setAllLightsIntensity",
+        ],
+      },
+      intensity: {
+        type: Type.NUMBER,
+        description: "The intensity of the lights",
+      },
+    },
+  },
+};
 
 export const chatRouter = createTRPCRouter({
   sendMessage: publicProcedure
@@ -46,6 +76,13 @@ When engaging in conversation, share insights about your experiences on Xylaris,
           },
           ...input.history,
         ],
+        config: {
+          tools: [
+            {
+              functionDeclarations: [lightControlTool],
+            },
+          ],
+        },
       });
 
       const response = await chat.sendMessageStream({
@@ -53,7 +90,21 @@ When engaging in conversation, share insights about your experiences on Xylaris,
       });
 
       for await (const chunk of response) {
-        yield tracked(input.trackId, chunk.text ?? "");
+        if (chunk.functionCalls?.length) {
+          for (const call of chunk.functionCalls) {
+            yield tracked(input.trackId, {
+              type: "function-call" as const,
+              name: call.name,
+              parameters: call.args,
+            });
+          }
+        }
+        if (chunk.text) {
+          yield tracked(input.trackId, {
+            type: "text" as const,
+            text: chunk.text,
+          });
+        }
       }
     }),
 });
