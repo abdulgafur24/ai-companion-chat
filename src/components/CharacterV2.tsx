@@ -2,30 +2,16 @@
 
 import React, { useEffect } from "react";
 import * as THREE from "three";
-import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { GUI } from "three/addons/libs/lil-gui.module.min.js";
-import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-
-interface CharacterViewerProps {
-  modelPath: string;
-  animationPath?: string;
-  onLoadComplete?: () => void;
-}
-
-const manager = new THREE.LoadingManager();
 
 let camera: THREE.PerspectiveCamera,
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
-  loader: FBXLoader,
-  object: THREE.Group<THREE.Object3DEventMap>,
   group: THREE.Group<THREE.Object3DEventMap>,
   followGroup: THREE.Group<THREE.Object3DEventMap>,
   orbitControls: OrbitControls,
   model: THREE.Group<THREE.Object3DEventMap>,
-  skeleton: THREE.SkeletonHelper,
   actions: {
     Idle: THREE.AnimationAction;
     Walk: THREE.AnimationAction;
@@ -35,10 +21,6 @@ let camera: THREE.PerspectiveCamera,
 let mixer: THREE.AnimationMixer | null = null;
 
 const clock = new THREE.Clock();
-const settings = {
-  show_skeleton: false,
-  fixe_transition: true,
-};
 
 const PI = Math.PI;
 const PI90 = Math.PI / 2;
@@ -63,16 +45,7 @@ const params = {
   animation: "walking",
 };
 
-const characters = ["vanguard", "x-bot", "y-bot"];
-const animations = [
-  "walking",
-  "sneak-walk",
-  "robot-hip-hop-dance",
-  "tut-hip-hop-dance",
-  "waving",
-];
-
-export default function Character(props: CharacterViewerProps) {
+export default function Character() {
   useEffect(() => {
     init();
 
@@ -97,28 +70,12 @@ export default function Character(props: CharacterViewerProps) {
     camera.position.set(0, 2, -5);
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x5e5d5d);
-    scene.fog = new THREE.Fog(0x5e5d5d, 2, 20);
 
     group = new THREE.Group();
     scene.add(group);
 
     followGroup = new THREE.Group();
     scene.add(followGroup);
-
-    const dirLight = new THREE.DirectionalLight(0xffffff, 5);
-    dirLight.position.set(-2, 5, -3);
-    dirLight.castShadow = true;
-    const cam = dirLight.shadow.camera;
-    cam.top = cam.right = 2;
-    cam.bottom = cam.left = -2;
-    cam.near = 3;
-    cam.far = 8;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    followGroup.add(dirLight);
-    followGroup.add(dirLight.target);
-
-    //scene.add( new THREE.CameraHelper( cam ) );
 
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -128,84 +85,47 @@ export default function Character(props: CharacterViewerProps) {
     renderer.toneMappingExposure = 0.5;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // renderer.physicallyCorrectLights = true;
     container.appendChild(renderer.domElement);
 
     orbitControls = new OrbitControls(camera, renderer.domElement);
     orbitControls.target.set(0, 1, 0);
     orbitControls.enableDamping = true;
-    orbitControls.enablePan = false;
+    // orbitControls.enablePan = false;
     orbitControls.maxPolarAngle = PI90 - 0.05;
     orbitControls.update();
-
-    // EVENTS
 
     window.addEventListener("resize", onWindowResize);
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("keyup", onKeyUp);
 
-    // DEMO
-
-    new RGBELoader().setPath("textures/").load("lobe.hdr", function (texture) {
-      texture.mapping = THREE.EquirectangularReflectionMapping;
-      scene.environment = texture;
-      scene.environmentIntensity = 1.5;
-
-      loadModel();
-      addFloor();
-    });
+    loadModel();
+    loadBuilding2();
+    addLight();
   }
 
-  function addFloor() {
-    const size = 50;
-    const repeat = 16;
+  function addLight() {
+    const yellowLight = new THREE.PointLight(0xffff66, 30, 0);
+    yellowLight.position.set(0, 2, -3); // чуть выше и ближе к входу
+    scene.add(yellowLight);
 
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    // const yellowHelper = new THREE.PointLightHelper(yellowLight, 0.5); // размер 0.5
+    // scene.add(yellowHelper);
 
-    const floorT = new THREE.TextureLoader().load(
-      "textures/FloorsCheckerboard_S_Diffuse.jpg"
-    );
-    floorT.colorSpace = THREE.SRGBColorSpace;
-    floorT.repeat.set(repeat, repeat);
-    floorT.wrapS = floorT.wrapT = THREE.RepeatWrapping;
-    floorT.anisotropy = maxAnisotropy;
+    for (let i = 0; i < 10; i++) {
+      const redLight = new THREE.PointLight(0xff3300, 1, 0);
+      // const redLight = new THREE.PointLight(0x00ff00, 1, 0);
+      redLight.position.set(0, 2.0, -(i * 0.4)); // чуть выше и ближе к входу
+      scene.add(redLight);
 
-    const floorN = new THREE.TextureLoader().load(
-      "textures/FloorsCheckerboard_S_Normal.jpg"
-    );
-    floorN.repeat.set(repeat, repeat);
-    floorN.wrapS = floorN.wrapT = THREE.RepeatWrapping;
-    floorN.anisotropy = maxAnisotropy;
+      // const redHelper = new THREE.PointLightHelper(redLight, 0.5); // размер 0.5
+      // scene.add(redHelper);
+    }
 
-    const mat = new THREE.MeshStandardMaterial({
-      map: floorT,
-      normalMap: floorN,
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      color: 0x404040,
-      depthWrite: false,
-      roughness: 0.85,
-    });
-
-    const g = new THREE.PlaneGeometry(size, size, 50, 50);
-    g.rotateX(-PI90);
-
-    floor = new THREE.Mesh(g, mat);
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    controls.floorDecale = (size / repeat) * 4;
-
-    const bulbGeometry = new THREE.SphereGeometry(0.05, 16, 8);
-    const bulbLight = new THREE.PointLight(0xffee88, 2, 500, 2);
-
-    const bulbMat = new THREE.MeshStandardMaterial({
-      emissive: 0xffffee,
-      emissiveIntensity: 1,
-      color: 0x000000,
-    });
-    bulbLight.add(new THREE.Mesh(bulbGeometry, bulbMat));
+    const bulbLight = new THREE.PointLight(0xffee88, 10, 10000, 1);
     bulbLight.position.set(1, 0.1, -3);
     bulbLight.castShadow = true;
-    floor.add(bulbLight);
+    scene.add(bulbLight);
   }
 
   function loadModel() {
@@ -217,7 +137,7 @@ export default function Character(props: CharacterViewerProps) {
       group.rotation.y = PI;
 
       model.traverse(function (object) {
-        if (object.isMesh) {
+        if (object instanceof THREE.Mesh) {
           if (object.name == "vanguard_Mesh") {
             object.castShadow = true;
             object.receiveShadow = true;
@@ -236,38 +156,54 @@ export default function Character(props: CharacterViewerProps) {
         }
       });
 
-      //
-
-      skeleton = new THREE.SkeletonHelper(model);
-      skeleton.setColors(new THREE.Color(0xe000ff), new THREE.Color(0x00e0ff));
-      skeleton.visible = false;
-      scene.add(skeleton);
-
-      //
-
-      createPanel();
-
-      //
-
       const animations = gltf.animations;
 
       mixer = new THREE.AnimationMixer(model);
 
       actions = {
-        Idle: mixer.clipAction(animations[0]),
-        Walk: mixer.clipAction(animations[3]),
-        Run: mixer.clipAction(animations[1]),
+        Idle: mixer.clipAction(animations[0]!),
+        Walk: mixer.clipAction(animations[3]!),
+        Run: mixer.clipAction(animations[1]!),
       };
 
       for (const m in actions) {
-        actions[m].enabled = true;
-        actions[m].setEffectiveTimeScale(1);
-        if (m !== "Idle") actions[m].setEffectiveWeight(0);
+        actions[m as keyof typeof actions].enabled = true;
+        actions[m as keyof typeof actions].setEffectiveTimeScale(1);
+        if (m !== "Idle")
+          actions[m as keyof typeof actions].setEffectiveWeight(0);
       }
 
       actions.Idle.play();
 
       animate();
+    });
+  }
+
+  function loadBuilding2() {
+    const loader = new GLTFLoader();
+    loader.load("models/rusted-scifi-hallway.glb", function (gltf) {
+      const building = gltf.scene;
+
+      building.rotation.y = Math.PI; // Rotate 180 degrees around Y axis
+
+      building.position.y = 0.5; // Lift the building up slightly
+
+      // building.position.set(0, 0, 0); // Adjust as needed
+      // building.scale.setScalar(30); // Adjust scale if needed
+
+      building.traverse(function (object) {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+          object.material.envMapIntensity = 0.5;
+          object.material.metalness = 1.0;
+          object.material.roughness = 0.2;
+          object.material.color.set(1, 1, 1);
+          object.material.metalnessMap = object.material.map;
+        }
+      });
+
+      scene.add(building);
     });
   }
 
@@ -286,27 +222,21 @@ export default function Character(props: CharacterViewerProps) {
     // change animation
 
     if (controls.current != play) {
-      const current = actions[play];
-      const old = actions[controls.current];
+      const current = actions[play as keyof typeof actions];
+      const old = actions[controls.current as keyof typeof actions];
       controls.current = play;
 
-      if (settings.fixe_transition) {
-        current.reset();
-        current.weight = 1.0;
-        current.stopFading();
-        old.stopFading();
-        // synchro if not idle
-        if (play !== "Idle")
-          current.time =
-            old.time * (current.getClip().duration / old.getClip().duration);
-        old._scheduleFading(fade, old.getEffectiveWeight(), 0);
-        current._scheduleFading(fade, current.getEffectiveWeight(), 1);
-        current.play();
-      } else {
-        setWeight(current, 1.0);
-        old.fadeOut(fade);
-        current.reset().fadeIn(fade).play();
-      }
+      current.reset();
+      current.weight = 1.0;
+      current.stopFading();
+      old.stopFading();
+      // synchro if not idle
+      if (play !== "Idle")
+        current.time =
+          old.time * (current.getClip().duration / old.getClip().duration);
+      old._scheduleFading(fade, old.getEffectiveWeight(), 0);
+      current._scheduleFading(fade, current.getEffectiveWeight(), 1);
+      current.play();
     }
 
     // move object
@@ -319,7 +249,7 @@ export default function Character(props: CharacterViewerProps) {
           : controls.walkVelocity;
 
       // direction with key
-      ease.set(key[1], 0, key[0]).multiplyScalar(velocity * delta);
+      ease.set(key[1]!, 0, key[0]!).multiplyScalar(velocity * delta);
 
       // calculate camera direction
       const angle = unwrapRad(Math.atan2(ease.x, ease.z) + azimuth);
@@ -338,10 +268,10 @@ export default function Character(props: CharacterViewerProps) {
       followGroup.position.copy(position);
 
       // Move the floor without any limit
-      const dx = position.x - floor.position.x;
-      const dz = position.z - floor.position.z;
-      if (Math.abs(dx) > controls.floorDecale) floor.position.x += dx;
-      if (Math.abs(dz) > controls.floorDecale) floor.position.z += dz;
+      const dx = position.x - floor!.position.x;
+      const dz = position.z - floor!.position.z;
+      if (Math.abs(dx) > controls.floorDecale) floor!.position.x += dx;
+      if (Math.abs(dz) > controls.floorDecale) floor!.position.z += dz;
     }
 
     if (mixer) mixer.update(delta);
@@ -351,22 +281,6 @@ export default function Character(props: CharacterViewerProps) {
 
   function unwrapRad(r: number) {
     return Math.atan2(Math.sin(r), Math.cos(r));
-  }
-
-  function createPanel() {
-    const panel = new GUI({ width: 310 });
-
-    panel.add(settings, "show_skeleton").onChange((b) => {
-      skeleton.visible = b;
-    });
-
-    panel.add(settings, "fixe_transition");
-  }
-
-  function setWeight(action: THREE.AnimationAction, weight: number) {
-    action.enabled = true;
-    action.setEffectiveTimeScale(1);
-    action.setEffectiveWeight(weight);
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -403,20 +317,20 @@ export default function Character(props: CharacterViewerProps) {
       case "ArrowUp":
       case "KeyW":
       case "KeyZ":
-        key[0] = key[0] < 0 ? 0 : key[0];
+        key[0] = key[0]! < 0 ? 0 : key[0]!;
         break;
       case "ArrowDown":
       case "KeyS":
-        key[0] = key[0] > 0 ? 0 : key[0];
+        key[0] = key[0]! > 0 ? 0 : key[0]!;
         break;
       case "ArrowLeft":
       case "KeyA":
       case "KeyQ":
-        key[1] = key[1] < 0 ? 0 : key[1];
+        key[1] = key[1]! < 0 ? 0 : key[1]!;
         break;
       case "ArrowRight":
       case "KeyD":
-        key[1] = key[1] > 0 ? 0 : key[1];
+        key[1] = key[1]! > 0 ? 0 : key[1]!;
         break;
       case "ShiftLeft":
       case "ShiftRight":
@@ -432,83 +346,10 @@ export default function Character(props: CharacterViewerProps) {
   }
 
   function animate() {
-    // Render loop
-
     const delta = clock.getDelta();
 
     updateCharacter(delta);
 
-    renderer.render(scene, camera);
-  }
-
-  function loadEnvironment() {
-    new RGBELoader()
-      .setPath("textures/")
-      .load("forest.hdr", function (texture) {
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-
-        scene.background = texture;
-        scene.environment = texture;
-
-        render();
-      });
-  }
-
-  function loadCharacter(asset: string) {
-    loader.load("/models/" + asset + ".fbx", function (group) {
-      object = group;
-
-      if (object) {
-        scene.remove(
-          scene.children.find((child) => child instanceof THREE.Group)!
-        );
-        scene.add(object);
-      }
-
-      loadAnimation(params.animation);
-    });
-  }
-
-  function loadAnimation(asset: string) {
-    loader.load("/animations/" + asset + ".fbx", function (animationGroup) {
-      if (
-        object &&
-        animationGroup.animations &&
-        animationGroup.animations.length > 0
-      ) {
-        // Create mixer on the character object
-        mixer = new THREE.AnimationMixer(object);
-
-        // Get the animation clip from the animation file
-        const clip = animationGroup.animations[0]!;
-
-        // Apply the animation to the character
-        const action = mixer.clipAction(clip);
-        action.play();
-
-        console.log("Animation applied successfully:", clip.name);
-      } else {
-        console.warn("No animations found or character not loaded");
-        mixer = null;
-      }
-
-      // Set up shadows and other properties
-      object.traverse(function (child) {
-        if (child instanceof THREE.Mesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-
-          if ((child as THREE.Mesh).morphTargetDictionary) {
-            // Handle morph targets if needed
-            // guiMorphsFolder.show();
-            // ... existing morph target code ...
-          }
-        }
-      });
-    });
-  }
-
-  function render() {
     renderer.render(scene, camera);
   }
 

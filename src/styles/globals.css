@@ -1,6 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
-		"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+@layer utilities {
+  .retro-text {
+    color: #00ff00;
+    text-shadow: 0 0 10px #00ff00;
+  }
+
+  .amber-text {
+    color: #ffbf00;
+    text-shadow: 0 0 10px #ffbf00;
+  }
 }
